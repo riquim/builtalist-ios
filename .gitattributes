@@ -1,0 +1,4 @@
+# Todo en LF, también en Windows: el proyecto se compila en un Mac y los .sh no corren con CRLF.
+* text=auto eol=lf
+*.png binary
+*.woff2 binary

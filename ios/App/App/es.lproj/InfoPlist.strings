@@ -1,0 +1,2 @@
+/* Lo que iOS enseña al pedir el permiso de la posición. */
+"NSLocationWhenInUseUsageDescription" = "Builtalist usa tu posición para enseñarte dónde estás en el mapa y qué obras tienes cerca, y para que las guías empiecen cada capítulo al llegar a su sitio, también con la pantalla apagada.";

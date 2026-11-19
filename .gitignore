@@ -1,0 +1,21 @@
+node_modules/
+npm-debug.log*
+*.log
+.DS_Store
+# Lo que genera la compilación (en el Mac de GitHub o en local)
+build/
+DerivedData/
+capturas/
+*.xcresult
+*.ipa
+.simulador
+# Claves y certificados: nunca en git (van en _comun\claves y en los secretos de GitHub)
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.cer
+__pycache__/
+
+# Lo que le queda a Ricardo: personal, no va al repo público (19/11/2026).
+docs/PARA_RICARDO.md

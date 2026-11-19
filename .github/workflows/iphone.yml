@@ -1,0 +1,220 @@
+# La app de iPhone de Builtalist en un Mac de GitHub.
+#   · simulador: compila, arranca la app en el simulador y pasa los recorridos con sus capturas.
+#     Se lanza a mano (Actions › iPhone › Run workflow), para no gastar minutos de Mac en cada cambio.
+#   · testflight: compila firmado y lo sube a App Store Connect para TestFlight (pruebas internas,
+#     sin revisión). Solo a mano y solo cuando están las claves de Apple en los secretos.
+#   Los artefactos pesan cientos de MB y la cuenta tiene 500 MB gratis de almacenamiento de Actions al mes,
+#   contados por las horas que se guardan: el 14/11 doce vueltas dejaron 3,4 GB y el 19/11 llegó el aviso
+#   del 90 %. Por eso los recorridos duran 3 días y el xcresult solo se sube si falla y dura 2; la ipa ya no se
+#   sube (está en App Store Connect).
+#   Bájalos al acabar la vuelta y no subas la retención.
+#   El repo es público desde el 19/11/2026: así los Mac de GitHub no gastan minutos. Por eso nada privado sale
+#   de aquí: solo se lanza a mano (nunca desde un PR), los secretos no se escriben en el registro, el código de
+#   entrada llega cifrado (herramientas/ci/cifrar_codigo.py) y, antes de subir los artefactos, tapar.py quita las
+#   capturas de la pantalla de entrar, el vídeo y los volcados, y tapa el correo, la contraseña y el código.
+name: iPhone
+
+on:
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: "Subir también a TestFlight (hace falta la cuenta de Apple)"
+        type: boolean
+        default: false
+      entrar:
+        description: "Probar a entrar (con BT_CLAVE entra sola; si no, espera el código cifrado en la incidencia)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulador:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Capacitor
+        run: |
+          npm ci --no-audit --no-fund
+          npx cap sync ios
+
+      # Primero compilar, para que un error salga en unos minutos y sin haber arrancado el simulador.
+      - name: Compilar para el simulador
+        run: |
+          compilar() {
+            xcodebuild build-for-testing \
+              -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+              -destination "generic/platform=iOS Simulator" -derivedDataPath build "$@" > "$LOG" 2>&1
+          }
+          # Sin equipo de Apple, para el simulador basta la firma local; si Xcode la rechaza, sin firmar.
+          LOG=compilar.log
+          if ! compilar; then
+            grep -E "error:" compilar.log | head -30 || true
+            echo "Otra vez, sin firmar:"
+            LOG=compilar-sin-firma.log
+            compilar CODE_SIGNING_ALLOWED=NO || { grep -E "error:" compilar-sin-firma.log | head -40; exit 1; }
+          fi
+          grep -E "warning: .*(Builtalist|ViewController|Sonido|SceneDelegate|AppDelegate|Recorridos)" compilar*.log | head -20 || true
+          test -d build/Build/Products/Debug-iphonesimulator/App.app
+
+      - name: Simulador
+        id: sim
+        run: bash herramientas/ci/simulador.sh
+
+      - name: Sonido del Mac (para que el audio de la guía corra)
+        run: |
+          system_profiler SPAudioDataType | sed -n '1,40p' || true
+          if ! system_profiler SPAudioDataType | grep -q "Output Channels"; then
+            brew install --cask blackhole-2ch && sudo killall coreaudiod || true
+            system_profiler SPAudioDataType | sed -n '1,40p' || true
+          fi
+
+      - name: Mando de la prueba
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BT_ISSUE: ${{ vars.BT_ISSUE }}
+        run: |
+          pip3 install --break-system-packages --quiet cryptography
+          nohup python3 herramientas/ci/control.py > control.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/salud && exit 0; sleep 1; done
+          cat control.log; exit 1
+
+      - name: Recorridos
+        env:
+          TEST_RUNNER_BT_CORREO: ${{ inputs.entrar && secrets.BT_CORREO || '' }}
+          TEST_RUNNER_BT_CLAVE: ${{ inputs.entrar && secrets.BT_CLAVE || '' }}
+          TEST_RUNNER_BT_CONTROL: http://127.0.0.1:8765
+        run: |
+          set +e
+          xcrun simctl spawn "${{ steps.sim.outputs.udid }}" log stream --level debug \
+            --predicate 'process == "App" OR subsystem BEGINSWITH "com.apple.WebKit" OR subsystem == "com.apple.coremedia"' \
+            > simulador.log 2>&1 &
+          xcodebuild test-without-building \
+            -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build \
+            -resultBundlePath recorridos.xcresult -only-testing:AppUITests > recorridos.log 2>&1
+          resultado=$?
+          grep -E "Test Case|error:|failed|passed|\*\*" recorridos.log | head -60
+          exit $resultado
+
+      - name: Capturas
+        if: always()
+        run: |
+          python3 herramientas/ci/control.py --volver || true
+          python3 herramientas/ci/capturas.py recorridos.xcresult capturas || true
+          ls -la capturas || true
+
+      # Lo que se sube lo puede bajar cualquiera: antes, fuera lo que enseña la cuenta. Si este paso falla,
+      # no se sube nada.
+      - name: Tapar lo privado
+        id: tapar
+        if: always()
+        env:
+          CORREO: ${{ secrets.BT_CORREO }}
+          CLAVE: ${{ secrets.BT_CLAVE }}
+        run: python3 herramientas/ci/tapar.py capturas control.log compilar*.log recorridos.log simulador.log
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.tapar.outcome == 'success'
+        with:
+          name: recorridos
+          path: |
+            capturas/
+            control.log
+            compilar*.log
+            recorridos.log
+            simulador.log
+          retention-days: 3
+
+      # El xcresult lleva todo sin tapar (capturas, vídeo y lo que se escribió): solo si la vuelta no entró.
+      - uses: actions/upload-artifact@v4
+        if: failure() && !inputs.entrar
+        with:
+          name: resultado-xcode
+          path: recorridos.xcresult
+          retention-days: 2
+
+  testflight:
+    if: inputs.testflight
+    needs: simulador
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+      APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+      CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
+      BUNDLE_ID: com.builtalist.app
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: ¿Están las claves de Apple?
+        run: |
+          for v in APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_IDENTIFIER APP_STORE_CONNECT_PRIVATE_KEY CERTIFICATE_PRIVATE_KEY; do
+            if [ -z "${!v}" ]; then echo "::error::Falta el secreto $v (ver docs/FIRMA.md)"; exit 1; fi
+          done
+
+      - name: Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Capacitor
+        run: |
+          npm ci --no-audit --no-fund
+          npx cap sync ios
+
+      - name: Herramientas de firma (codemagic-cli-tools, de código abierto)
+        run: pip3 install --break-system-packages "codemagic-cli-tools==0.*"
+
+      - name: Firma
+        run: |
+          # El identificador de la app, con «Associated Domains» (los enlaces de builtalist.com).
+          ID=$(app-store-connect bundle-ids list --bundle-id-identifier "$BUNDLE_ID" --strict-match-identifier --json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d[0]["id"] if d else "")')
+          if [ -z "$ID" ]; then
+            ID=$(app-store-connect bundle-ids create "$BUNDLE_ID" --name "Builtalist" --platform IOS --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+          fi
+          app-store-connect bundle-ids enable-capabilities "$ID" --capability "Associated Domains" || true
+          # El certificado de distribución sale siempre de la misma clave (CERTIFICATE_PRIVATE_KEY):
+          # se reutiliza en cada compilación en vez de crear uno nuevo.
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create --strict-match-identifier
+          keychain add-certificates
+          xcode-project use-profiles --project ios/App/App.xcodeproj
+
+      - name: Número de compilación
+        run: |
+          N=$((1000 + ${{ github.run_number }}))
+          sed -i '' -E "s/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = $N;/g" ios/App/App.xcodeproj/project.pbxproj
+          echo "Compilación $N"
+
+      - name: Compilar firmado
+        run: xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App --config Release
+
+      - name: Subir a App Store Connect (TestFlight, sin mandar a revisión)
+        run: app-store-connect publish --path build/ios/ipa/*.ipa

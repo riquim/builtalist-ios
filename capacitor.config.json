@@ -1,0 +1,22 @@
+{
+  "appId": "com.builtalist.app",
+  "appName": "Builtalist",
+  "webDir": "www",
+  "server": {
+    "url": "https://builtalist.com/",
+    "cleartext": false
+  },
+  "ios": {
+    "limitsNavigationsToAppBoundDomains": true,
+    "appendUserAgent": "BuiltalistApp/1 (iOS)",
+    "backgroundColor": "#f2f3f0",
+    "contentInset": "never",
+    "preferredContentMode": "mobile",
+    "allowsLinkPreview": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": false },
+    "CapacitorCookies": { "enabled": false }
+  }
+}

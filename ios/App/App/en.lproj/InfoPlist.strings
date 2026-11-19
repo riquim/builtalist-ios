@@ -1,0 +1,2 @@
+/* What iOS shows when asking for location permission. */
+"NSLocationWhenInUseUsageDescription" = "Builtalist uses your location to show where you are on the map and which buildings are near you, and so audio guides start each chapter when you reach its spot, even with the screen off.";
