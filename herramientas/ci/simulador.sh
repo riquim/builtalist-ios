@@ -3,7 +3,9 @@
 # de las fotos de Apple (9:41) en la barra, y la posición en el Paseo del Prado.
 # Deja su identificador en $GITHUB_OUTPUT (udid) y en el fichero .simulador.
 set -euo pipefail
-QUIERO="${BT_SIMULADOR:-iPhone 17 Pro}"
+# Con Xcode 27 no hay iPhone 17 Pro: el 18 Pro. Si no está, el «iPhone N Pro» más nuevo, y nunca el Duo ni el Air
+# por delante (el 27/11 salió el Duo, que pone la barra de estado a un lado).
+QUIERO="${BT_SIMULADOR:-iPhone 18 Pro}"
 UDID=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys, re
 quiero = sys.argv[1]
@@ -16,9 +18,10 @@ for rt, lista in d.items():
     if "iOS" not in rt: continue
     for x in lista:
         if x["name"].startswith("iPhone"):
-            candidatos.append((x["name"] == quiero, version(rt), x["name"], x["udid"]))
+            pro = re.fullmatch(r"iPhone (\d+) Pro", x["name"])
+            candidatos.append((x["name"] == quiero, bool(pro), version(rt), int(pro.group(1)) if pro else 0, x["name"], x["udid"]))
 candidatos.sort(reverse=True)
-print(candidatos[0][3])
+print(candidatos[0][-1])
 ' "$QUIERO")
 echo "Simulador: $UDID"
 xcrun simctl boot "$UDID" || true
