@@ -279,11 +279,11 @@ final class RecorridosUITests: XCTestCase {
             }
             if texto("¿Qué años te interesan?").exists {
                 let guardar = app.webViews.buttons["Guardar"]
-                if guardar.exists && guardar.isHittable { guardar.tap(); algo = true; sleep(1) }
+                if tocable(guardar) { guardar.tap(); algo = true; sleep(1) }
             }
             for etiqueta in ["Saltar", "Rechazar", "Listo", "Ahora no", "Entendido"] {
                 let b = app.webViews.buttons[etiqueta]
-                if b.exists && b.isHittable { b.tap(); algo = true; sleep(1) }
+                if tocable(b) { b.tap(); algo = true; sleep(1) }
             }
             if !algo { break }
         }
@@ -305,11 +305,20 @@ final class RecorridosUITests: XCTestCase {
         return false
     }
 
+    /// Si se puede tocar. Desde iOS 27 (Xcode 27), isHittable en un elemento sin marco válido (el OK de la barra del
+    /// teclado, por ejemplo) hace fallar la prueba en vez de dar false: antes se mira que tenga marco en pantalla.
+    private func tocable(_ e: XCUIElement) -> Bool {
+        guard e.exists else { return false }
+        let marco = e.frame
+        guard !marco.isEmpty, marco.width >= 1, marco.height >= 1, app.frame.intersects(marco) else { return false }
+        return e.isHittable
+    }
+
     /// El primer botón con esa etiqueta que se puede tocar (puede haber otro igual escondido).
     private func visible(_ etiqueta: String, segundos: Double) -> XCUIElement? {
         let fin = Date().addingTimeInterval(segundos)
         repeat {
-            for b in app.webViews.buttons.matching(NSPredicate(format: "label == %@", etiqueta)).allElementsBoundByIndex where b.isHittable {
+            for b in app.webViews.buttons.matching(NSPredicate(format: "label == %@", etiqueta)).allElementsBoundByIndex where tocable(b) {
                 return b
             }
             usleep(500_000)
@@ -320,7 +329,7 @@ final class RecorridosUITests: XCTestCase {
     /// Cierra el teclado con el OK de su barra (o tocando arriba, en el texto de la página).
     private func cerrarTeclado() {
         let ok = app.toolbars.buttons.matching(NSPredicate(format: "label == 'OK' OR label == 'Done' OR label == 'Aceptar'")).firstMatch
-        if ok.exists && ok.isHittable { ok.tap(); usleep(600_000); return }
+        if tocable(ok) { ok.tap(); usleep(600_000); return }
         if app.keyboards.count > 0 {
             app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
             usleep(600_000)
