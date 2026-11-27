@@ -9,7 +9,7 @@ Precios mirados el 14/11/2026 en las páginas de cada uno.
 | Cuenta nueva | no: ya está la de GitHub (riquim) | sí, otra cuenta y otro sitio con acceso al código y a la clave de Apple | no, pero hace falta la cuenta de Apple de pago antes de la primera compilación |
 | Sin Mac | sí | sí | no: el alta se hace desde Xcode en un Mac, al menos una vez |
 | Simulador hoy, sin cuenta de Apple | sí | sí | no |
-| Mac y Xcode | `macos-26`, Xcode 26.6 (y `xcode-27` con Xcode 27.1) | M2 y M4 | los de Apple |
+| Mac y Xcode | `xcode-27`, el Xcode 27 más nuevo (desde el 27/11/2026; antes `macos-26` con Xcode 26.6, SDK de iOS 26.5) | M2 y M4 | los de Apple |
 
 Fuentes: docs.github.com/en/billing/reference/actions-runner-pricing, github.com/actions/runner-images,
 codemagic.io/pricing, developer.apple.com/xcode-cloud.

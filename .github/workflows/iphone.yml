@@ -36,16 +36,19 @@ concurrency:
 
 jobs:
   simulador:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
 
       - name: Xcode
         run: |
-          XC=$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)
+          # Apple pide el SDK de iOS 27 desde abril de 2027 (aviso ITMS-90725 del 27/11/2026, compilación 1003):
+          # el Xcode estable más nuevo del Mac (xcode-27 trae 27.0, 27.1 y 27.2).
+          XC=$(ls -d /Applications/Xcode_[0-9]*.app | grep -vi beta | sort -V | tail -1)
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos
 
       - uses: actions/setup-node@v5
         with:
@@ -156,7 +159,7 @@ jobs:
   testflight:
     if: inputs.testflight
     needs: simulador
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -175,9 +178,12 @@ jobs:
 
       - name: Xcode
         run: |
-          XC=$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)
+          # Apple pide el SDK de iOS 27 desde abril de 2027 (aviso ITMS-90725 del 27/11/2026, compilación 1003):
+          # el Xcode estable más nuevo del Mac (xcode-27 trae 27.0, 27.1 y 27.2).
+          XC=$(ls -d /Applications/Xcode_[0-9]*.app | grep -vi beta | sort -V | tail -1)
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos
 
       - uses: actions/setup-node@v5
         with:
