@@ -21,10 +21,11 @@ for (const f of ['app-nativa.js', 'PrivacyInfo.xcprivacy', 'InfoPlist.strings', 
 }
 bien(!pbx.includes('Main.storyboard'), 'sin Main.storyboard (la ventana la hace SceneDelegate)');
 bien(pbx.includes('CODE_SIGN_ENTITLEMENTS = App/App.entitlements;'), 'la app lleva sus entitlements');
-bien(/TARGETED_DEVICE_FAMILY = 1;/.test(pbx), 'solo iPhone');
+// iPhone y iPad desde el 27/11/2026: solo iPhone, en el iPad salía ampliada y borrosa.
+bien((pbx.match(/TARGETED_DEVICE_FAMILY = "1,2";/g) || []).length === 2, 'iPhone y iPad (la app, en Debug y Release)');
 
 const plist = leer('ios/App/App/Info.plist');
-for (const k of ['NSLocationWhenInUseUsageDescription', 'UIBackgroundModes', 'WKAppBoundDomains', 'ITSAppUsesNonExemptEncryption', 'CFBundleURLTypes']) {
+for (const k of ['NSLocationWhenInUseUsageDescription', 'UIBackgroundModes', 'WKAppBoundDomains', 'ITSAppUsesNonExemptEncryption', 'CFBundleURLTypes', 'UISupportedInterfaceOrientations~ipad']) {
   bien(plist.includes(`<key>${k}</key>`), `Info.plist: ${k}`);
 }
 bien(!plist.includes('NSLocationAlwaysAndWhenInUseUsageDescription'), 'no pide la posición «siempre»');
