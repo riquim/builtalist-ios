@@ -21,6 +21,11 @@ class ViewController: CAPBridgeViewController {
             let envoltura = Navegacion(original: webView.navigationDelegate)
             navegacion = envoltura
             webView.navigationDelegate = envoltura
+            // Compilada con el SDK de iOS 27, el sistema difumina lo que queda bajo la barra de estado (el logo de
+            // la puerta, el buscador del mapa). La web ya cuenta con esa barra, como en iOS 26: sin difuminado.
+            if #available(iOS 26.0, *) {
+                webView.scrollView.topEdgeEffect.isHidden = true
+            }
         }
     }
 
