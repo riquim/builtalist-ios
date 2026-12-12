@@ -71,6 +71,7 @@ class BuiltalistPlugin : Plugin() {
             guiaActiva = false
             vigilando = false
             ajustar()
+            (bridge?.webView as? VistaWeb)?.mantenerALaVista(false)
             Sonido.soltar(context)
         }
         super.handleOnDestroy()
@@ -166,6 +167,8 @@ class BuiltalistPlugin : Plugin() {
         principal.post {
             guiaActiva = activa
             ajustar()
+            // Con guía, la página no se congela con la pantalla apagada (VistaWeb).
+            (bridge?.webView as? VistaWeb)?.mantenerALaVista(activa)
             if (!activa) Sonido.soltar(context) else Sonido.pintar(context)
             call.resolve(JSObject().put("fondo", GuiaServicio.pedido))
         }
