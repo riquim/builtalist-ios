@@ -19,3 +19,10 @@ __pycache__/
 
 # Lo que le queda a Ricardo: personal, no va al repo público (19/11/2026).
 docs/PARA_RICARDO.md
+
+# Android: el JDK 21 y la caché de Gradle de este PC (no van al repo)
+.herramientas-android/
+*.apk
+*.aab
+*.jks
+*.keystore

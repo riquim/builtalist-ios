@@ -8,6 +8,7 @@
     "comprobar": "node herramientas/comprobar.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "8.6.2",
     "@capacitor/core": "8.6.2",
     "@capacitor/ios": "8.6.2",
     "@capacitor/share": "^8.0.0"

@@ -15,8 +15,18 @@
     "allowsLinkPreview": false,
     "webContentsDebuggingEnabled": false
   },
+  "android": {
+    "appendUserAgent": "BuiltalistApp/1 (Android)",
+    "backgroundColor": "#f2f3f0",
+    "allowMixedContent": false,
+    "captureInput": false
+  },
   "plugins": {
-    "CapacitorHttp": { "enabled": false },
-    "CapacitorCookies": { "enabled": false }
+    "CapacitorHttp": {
+      "enabled": false
+    },
+    "CapacitorCookies": {
+      "enabled": false
+    }
   }
 }
