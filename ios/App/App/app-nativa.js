@@ -1,8 +1,9 @@
 /* =====================================================================================
-   Builtalist · lo propio de la app de iPhone.
+   Builtalist · lo propio de la app (iPhone y Android).
 
-   Lo inyecta la app (ViewController.swift) al empezar cada página de builtalist.com; no está en
-   la web ni se publica con ella. Delante va window.__BT_APP_CONFIG, que escribe la app.
+   Lo inyecta la app al empezar cada página de builtalist.com (ViewController.swift en iOS,
+   MainActivity.kt en Android); no está en la web ni se publica con ella. Delante va
+   window.__BT_APP_CONFIG, que escribe la app.
 
    Qué hace, sin tocar la web:
      · window.BuiltalistApp y la clase bt-app en <html>: la web sabe que está dentro de la app
@@ -16,6 +17,8 @@
      · navigator.share: el de WebKit ya abre la hoja del sistema; solo si faltara, se usa el de la app.
      · Los mandos de la pantalla de bloqueo los pone WebKit con navigator.mediaSession. Si esta
        compilación lleva mandosNativos, los pone la app (por si en algún iOS fallaran los de WebKit).
+       En Android siempre los pone la app: su WebView no tiene navigator.mediaSession, y aquí se
+       pone uno que solo recoge lo que dice la web.
    ===================================================================================== */
 (function () {
   "use strict";
@@ -25,6 +28,15 @@
 
   var CONFIG = window.__BT_APP_CONFIG || {};
   var PLUGIN = "Builtalist";
+  // «ios» o «android»: lo dice Capacitor (su guion va antes que este); si no, la configuración de la app.
+  var PLATAFORMA = (function () {
+    try {
+      var c = window.Capacitor;
+      var p = c && typeof c.getPlatform === "function" ? c.getPlatform() : "";
+      if (p === "ios" || p === "android") return p;
+    } catch (e) {}
+    return CONFIG.plataforma === "android" ? "android" : "ios";
+  })();
 
   function puente() { return window.Capacitor; }
   function nativo(metodo, opciones) {
@@ -49,7 +61,7 @@
   /* ---------- 1. La web sabe que está en la app ---------- */
   var guiaActiva = false;
   var app = {
-    plataforma: "ios",
+    plataforma: PLATAFORMA,
     version: String(CONFIG.version || "1"),
     compilacion: String(CONFIG.compilacion || "1"),
     /** Para la web, si algún día quiere decirlo ella: true al empezar una guía, false al acabar. */
@@ -60,7 +72,7 @@
   catch (e) { window.BuiltalistApp = app; }
   function marcarClase() {
     var raiz = document.documentElement;
-    if (raiz && raiz.classList) { raiz.classList.add("bt-app"); raiz.classList.add("bt-app-ios"); return true; }
+    if (raiz && raiz.classList) { raiz.classList.add("bt-app"); raiz.classList.add("bt-app-" + PLATAFORMA); return true; }
     return false;
   }
   if (!marcarClase()) document.addEventListener("DOMContentLoaded", marcarClase, { once: true });
@@ -237,6 +249,21 @@
 
   /* ---------- 5. Mandos de la pantalla de bloqueo hechos por la app (solo con mandosNativos) ---------- */
   var ms = navigator.mediaSession;
+  // El WebView de Android no tiene Media Session: uno que solo guarda lo que dice la web (los mandos los hace la app).
+  if (!ms && PLATAFORMA === "android" && CONFIG.mandosNativos) {
+    ms = { metadata: null, playbackState: "none", setActionHandler: function () {}, setPositionState: function () {} };
+    try { Object.defineProperty(navigator, "mediaSession", { configurable: true, enumerable: true, value: ms }); }
+    catch (e) { ms = null; }
+    if (ms && typeof window.MediaMetadata !== "function") {
+      window.MediaMetadata = function MediaMetadata(d) {
+        d = d || {};
+        this.title = String(d.title || "");
+        this.artist = String(d.artist || "");
+        this.album = String(d.album || "");
+        this.artwork = Array.isArray(d.artwork) ? d.artwork.slice() : [];
+      };
+    }
+  }
   if (CONFIG.mandosNativos && ms && typeof ms.setActionHandler === "function") {
     var manejadores = {};
     var setOriginal = ms.setActionHandler.bind(ms);
