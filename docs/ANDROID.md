@@ -19,8 +19,8 @@ por DevTools antes de apagar la pantalla (cada posición que llega, cada `play()
 **Lo primero que había que saber: el WebView sí duerme la página.** Con la pantalla apagada la da por oculta y, al
 rato de no sonar nada, la congela (le llega el evento `freeze`): se paran sus temporizadores y sus descargas. Las
 posiciones le siguen llegando desde el plugin, pero guias.js pide el MP3 del capítulo con `fetch` y eso ya no
-avanza, así que el capítulo no empieza. Con el WebView 158 se congela a los 93 s de apagar la pantalla; con el 133,
-a los 5 min. Por eso en una prueba corta parecía que funcionaba.
+avanza, así que el capítulo no empieza. Con el WebView 158 la congela a los 90 s de quedarse oculta y callada (93 y
+89 s en dos pruebas); con el 133, a los 5 min. Por eso en una prueba corta parecía que funcionaba.
 
 **Arreglo: VistaWeb.** Es el WebView de Capacitor con `onWindowVisibilityChanged`: mientras hay guía, a Chrome le dice
 que la página sigue a la vista aunque la pantalla esté apagada o la app detrás. Así no se congela y el capítulo empieza
@@ -34,7 +34,7 @@ empezaba en el acto).
 | 2 | 133 | 6 min, con Doze ligero forzado, y llegada a San Pedro | El latido pasa de cada 15 s a cada minuto a los 5 min y luego se para. Llega la posición y en 47 s no empieza nada. Luego Google Play actualizó el WebView y cerró la app |
 | 3 | 158 | 6 min sin Doze | `freeze` a los 93 s (00:25:51 → 00:27:24) y ningún latido más. Las posiciones sí llegan. (La llegada fue a una parada que no tocaba) |
 | 4 | 158 con VistaWeb | 3 min 44 s sin sonar nada y llegada a San Andrés | Ni `freeze` ni frenos: latido cada 15 s todo el rato. Al llegar, aviso al instante y capítulo («La capilla de San Isidro», 35 s) a los 5,3 s, entero, y luego el aviso del camino al siguiente |
-| 5 | 158 sin VistaWeb (control) | CONTROL_ESPERA y llegada a la parada que espera | CONTROL_RESULTADO |
+| 5 | 158 sin VistaWeb (control) | 2 min 31 s y llegada a la parada que espera («Aquí empezó Madrid») | `freeze` a los 89 s (00:41:15 → 00:42:44). La posición de la llegada entra en la página (00:43:47) y en 45 s no empieza nada: ni `play()` ni descarga |
 
 Además:
 - El servicio de la guía estaba en primer plano: `isForeground=true`, `types=0x00000008` (location), con su
@@ -43,6 +43,15 @@ Además:
 - Mientras suena un capítulo con la pantalla apagada, Android da el audio de la app como `started` (`dumpsys audio`) y
   la sesión de los mandos lleva título, duración y posición (MediaSessionService en logcat, con las acciones 567:
   play, pausa, anterior, siguiente, parar y play/pausa de los cascos).
+- Los mandos: con los botones de los cascos (`input keyevent` 127, 126 y 87) la guía se pausó, siguió y pasó al
+  capítulo siguiente («El palacio que falta»). Llegan a la web como el evento `mando`. La pantalla de bloqueo no se ha
+  podido ver (la captura sale negra con el bloqueo puesto); la notificación de la guía sí está, con tres botones.
+- El permiso, sin `pm grant`: la primera vez que la web pide la posición sale el aviso de Android (precisa o
+  aproximada; mientras se usa la app, solo esta vez o no permitir). Con «mientras se usa la app», `permissions.query`
+  dice `granted` y la posición llega por el plugin.
+- Sin red y sin nada guardado (`pm clear`, wifi y datos apagados) sale sin-red.html con su letra; con la red de vuelta,
+  «Probar otra vez» abre la web.
+- `builtalist://?obra=bt-2va5mpk` con la app abierta lleva a la ficha del Palacio de Cristal.
 - Dentro de la app la guía dice «Sigue sonando aunque bloquees el móvil»: la web reconoce la app por
   `window.BuiltalistApp` (`plataforma: "android"`), la clase `bt-app bt-app-android` y el user agent
   `BuiltalistApp/1 (Android)`.
@@ -85,8 +94,9 @@ gradlew assembleDebug
 | `android/app/src/main/AndroidManifest.xml` | Permisos: posición fina y aproximada, servicio en primer plano y de tipo location, avisos y despertar. Sin `ACCESS_BACKGROUND_LOCATION` |
 | `herramientas/iconos_android.py` | Iconos (normal, redondo y adaptable) y pantalla de arranque |
 
-Capacitor ya deja el WebView como hace falta: no lo pausa al irse la app (`KeepRunning` true, ni `onPause` ni
-`pauseTimers`) y pone `mediaPlaybackRequiresUserGesture` a false. Los enlaces de fuera se abren en el navegador.
+Capacitor no pausa el WebView al irse la app (`KeepRunning` true, ni `onPause` ni `pauseTimers`) y pone
+`mediaPlaybackRequiresUserGesture` a false. Eso no basta: Chrome, por su cuenta, congela la página oculta, y para eso
+está VistaWeb. Los enlaces de fuera se abren en el navegador.
 
 ## Cómo se prueba en el emulador
 
@@ -102,40 +112,47 @@ adb -s emulator-5556 emu geo fix -3.70738 40.41536            (plaza Mayor; ojo:
 ```
 
 - Si el emulador tiene la TWA instalada, hay que quitarla antes (`adb uninstall com.builtalist.app`): la firma es otra.
-- La página se maneja por DevTools: `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>` y
+- `bash herramientas/android/prueba_guia.sh <apk> <segundos>` hace la prueba entera (la 4 y la 5 de arriba): instala,
+  empieza la guía, apaga la pantalla, espera y llega a la parada que toca; al final, lo que hizo la página. Para la de
+  control, el APK de `gradlew assembleDebug -PsinVistaWeb`.
+- La página se maneja por DevTools (`herramientas/android/cdp.mjs`): `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>` y
   `Runtime.evaluate` con `userGesture: true` (el APK de depuración lo deja). Con el emulador en inglés, poner
   `localStorage.builtalist_lang = "es"`.
-- Apagar la pantalla: `adb -s emulator-5556 shell input keyevent 26`. Mandos: `input keyevent 87` (siguiente),
-  `85` (play/pausa). Doze: `dumpsys deviceidle force-idle light` y `dumpsys deviceidle unforce`.
+- Apagar la pantalla: `adb -s emulator-5556 shell input keyevent 26`. Mandos: `input keyevent` 127 (pausa),
+  126 (play), 87 (siguiente). Doze: `dumpsys deviceidle force-idle light` y `dumpsys deviceidle unforce`.
 - Paradas del recorrido corto: plaza Mayor (40.41536, -3.70738), plaza de la Villa (40.4153, -3.7105), San Pedro
   (40.41322, -3.71046), la Paja (40.41268, -3.7114).
 - Al acabar: `adb -s emulator-5556 emu kill`.
 
 ## Lo que falta, en orden
 
-1. **Probarla en un Android de verdad**, andando una guía con la pantalla apagada y más de cinco minutos entre
-   paradas. Es lo que el emulador no puede decir: si el procesador dormido frena algo. Si un capítulo tarda en empezar
+1. **Probarla en un Android de verdad**, andando una guía con la pantalla apagada y más de dos minutos entre
+   paradas (lo que tarda Chrome en congelar la página sin VistaWeb). Es lo que el emulador no puede decir: si el procesador dormido frena algo. Si un capítulo tarda en empezar
    o no empieza, el siguiente paso es tener el móvil despierto (cerrojo parcial) toda la guía, no solo 10 s por
    posición. Para instalar el APK de depuración hay que quitar antes la TWA (otra firma, y se pierden sus datos); mejor
-   la prueba interna de Google Play con el .aab firmado (punto 7), que actualiza la TWA sin quitarla.
-2. **El permiso de la posición la primera vez**: en el emulador se dio con `pm grant`. Falta ver el aviso de Android
-   que pide el plugin (`requestPermissionForAlias`), con «solo esta vez», con «aproximada» y negándolo.
+   la prueba interna de Google Play con el .aab firmado (punto 8), que actualiza la TWA sin quitarla.
+2. **El permiso de la posición**: probado «mientras se usa la app». Falta «solo esta vez», «aproximada» (la guía
+   necesita la precisa para llegar a 25 m: ver qué hace la web con 1 km de precisión) y negarlo.
 3. **El aviso de la guía sin el permiso de avisos** (Android 13 o más): no se pide. La notificación es de una sesión
    de audio (MediaStyle con la sesión), que Android enseña sin ese permiso; en el emulador estaba dado. Comprobarlo.
 4. **Guía sin la posición puesta y la app detrás**: el servicio en primer plano solo va con la posición (como en
    iOS). Si alguien escucha sin GPS y se va a otra app, Android 14 o más puede congelar la app al rato y callar la
    guía. Si pasa, el servicio tendría que ser también de tipo mediaPlayback (otra declaración en Google Play).
-5. **Lo que está hecho y sin probar**: la página sin red (`Navegacion`), los enlaces (`builtalist://?obra=…` y los de
-   builtalist.com, que se verifican con el mismo assetlinks.json de la TWA), compartir (el WebView no tiene
-   `navigator.share`: va por `@capacitor/share`), descargar la audioguía, subir fotos y «Escuchar juntos».
-6. **La sesión**: el WebView no comparte la de Chrome, así que quien tenía la TWA tendrá que entrar otra vez con su
+5. **Lo que está hecho y sin probar**: los enlaces de builtalist.com (se verifican con el assetlinks.json de la TWA,
+   que vale para la llave de Google Play, no para la de depuración), la pantalla de bloqueo con los mandos, compartir
+   (el WebView no tiene `navigator.share`: va por `@capacitor/share`), descargar la audioguía, subir fotos y
+   «Escuchar juntos».
+6. **VistaWeb y la batería**: con guía, la página corre como si estuviera a la vista (sus temporizadores de 250 ms
+   también con la pantalla apagada). Es lo que hace Chrome con la pantalla encendida, pero en un móvil de verdad hay
+   que mirar cuánto gasta una guía de una hora.
+7. **La sesión**: el WebView no comparte la de Chrome, así que quien tenía la TWA tendrá que entrar otra vez con su
    correo (en iPhone pasa igual con Safari).
-7. **La firma y el .aab**: un `signingConfig` de release con la llave de subida de la TWA
+8. **La firma y el .aab**: un `signingConfig` de release con la llave de subida de la TWA
    (`_comun/claves/builtalist-android.keystore`, ver `_interno/android/LEEME.md`), con la ruta y las contraseñas fuera
    del repo (en `android/local.properties` o en variables de entorno, nunca en git), y `gradlew bundleRelease`. No se
    ha hecho a propósito: esta noche no se firma con esa llave.
-8. **Google Play** (Ricardo): subir a prueba interna; declarar el permiso de ubicación y el servicio en primer plano
+9. **Google Play** (Ricardo): subir a prueba interna; declarar el permiso de ubicación y el servicio en primer plano
    de tipo ubicación (pide un vídeo corto de la guía siguiendo con la pantalla apagada) y poner la ubicación en la
    sección de seguridad de los datos. Luego, producción: llega como actualización de la TWA.
-9. Si hace falta compilar sin este PC: un flujo de GitHub Actions en Ubuntu (gratis en un repo público), aparte de
+10. Si hace falta compilar sin este PC: un flujo de GitHub Actions en Ubuntu (gratis en un repo público), aparte de
    `iphone.yml`, que no se toca.
