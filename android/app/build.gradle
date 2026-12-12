@@ -11,6 +11,8 @@ android {
         // La TWA de Bubblewrap subió la 1 (1.0): esta va como actualización de la misma ficha.
         versionCode 2
         versionName "1.1"
+        // Para la prueba de control (docs/ANDROID.md): gradlew assembleDebug -PsinVistaWeb compila sin VistaWeb.
+        buildConfigField "boolean", "MANTENER_VISTA", project.hasProperty('sinVistaWeb') ? 'false' : 'true'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

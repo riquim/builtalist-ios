@@ -8,7 +8,8 @@ builtalist.com que abren la app.
 Vive fuera de Synology Drive (node_modules y lo que se compila no deben sincronizarse) y con su propio git, porque
 es lo único que sube a GitHub para compilarse en un Mac de allí. El repo es público desde el 19/11/2026: en los
 repos públicos los Mac de GitHub no gastan minutos. Por eso aquí no entra nada privado: ni claves, ni correos, ni
-capturas con la cuenta. La app de Android va aparte, con la web.
+capturas con la cuenta. La de Android también va aquí, en `android/`, desde el 13/12/2026 (`docs/ANDROID.md`):
+hasta que salga, en Google Play sigue la TWA de la carpeta de la web.
 
 ## Qué hay
 
@@ -24,6 +25,7 @@ capturas con la cuenta. La app de Android va aparte, con la web.
 | `ios/App/AppUITests/` | Los recorridos con capturas en el simulador |
 | `.github/workflows/iphone.yml` | Compilar y probar en un Mac de GitHub; subir a TestFlight |
 | `herramientas/` | Iconos (`iconos.py`), comprobaciones en Windows (`npm run comprobar`) y lo del Mac de GitHub (`ci/`) |
+| `android/` | La app de Android: el mismo Capacitor con un plugin en Kotlin (posición, guía con la pantalla apagada y mandos). Ver `docs/ANDROID.md` |
 | `docs/` | Por qué se hizo así y lo que falta |
 
 ## Probado en el simulador (14/11/2026)
@@ -72,3 +74,4 @@ Nunca en claro, porque el repo es público y cualquiera entraría con él.
 - `docs/FIRMA.md`: lo que hay que crear en la cuenta de Apple, dónde se guarda y cómo lo usa GitHub.
 - `docs/REVISION_APPLE.md`: las normas de Apple que tocan a esta app, cómo se cumplen y las notas para quien revisa.
 - `docs/PARA_LA_WEB.md`: lo que le falta a la web para pasar la revisión.
+- `docs/ANDROID.md`: la app de Android, cómo se compila y se prueba, lo comprobado y lo que falta.

@@ -21,7 +21,8 @@ class VistaWeb(context: Context, attrs: AttributeSet?) : CapacitorWebView(contex
     }
 
     /** En el hilo principal. */
-    fun mantenerALaVista(si: Boolean) {
+    fun mantenerALaVista(quiere: Boolean) {
+        val si = quiere && BuildConfig.MANTENER_VISTA
         if (mantener == si) return
         mantener = si
         super.onWindowVisibilityChanged(if (si) View.VISIBLE else real)
