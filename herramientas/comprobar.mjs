@@ -1,6 +1,6 @@
 // Comprobaciones rápidas en Windows antes de gastar minutos de Mac:  npm run comprobar
-// Mira que el proyecto de Xcode nombra todo lo que hay, que el Info.plist lleva lo que hace falta y que el
-// puente en JS se lee. No compila Swift (eso solo en el Mac de GitHub).
+// Mira que el proyecto de Xcode nombra todo lo que hay, que el Info.plist lleva lo que hace falta, que el
+// puente en JS se lee y lo básico de Android. No compila Swift (eso solo en el Mac de GitHub).
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -45,6 +45,26 @@ catch (e) { bien(false, 'app-nativa.js se lee: ' + e.message); }
 bien(existsSync(join(RAIZ, 'www/sin-red.html')), 'www/sin-red.html');
 const icono = readFileSync(join(RAIZ, 'ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png'));
 bien(icono.readUInt32BE(16) === 1024 && icono.readUInt32BE(20) === 1024 && icono[25] === 2, 'icono de 1024 sin transparencia');
+
+// Android (HQ #442): lo que no puede faltar ni sobrar en el manifiesto y en la compilación. No compila Kotlin
+// (eso, con gradlew assembleDebug, ver docs/ANDROID.md).
+const man = leer('android/app/src/main/AndroidManifest.xml');
+for (const p of ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_LOCATION', 'POST_NOTIFICATIONS']) {
+  bien(man.includes(`android.permission.${p}"`), `Android: permiso ${p}`);
+}
+bien(!man.includes('android.permission.ACCESS_BACKGROUND_LOCATION"'), 'Android: no pide la posición en segundo plano');
+bien(/android:name="\.GuiaServicio"[\s\S]*?android:foregroundServiceType="location"/.test(man), 'Android: el servicio de la guía es de tipo location');
+bien(man.includes('android:scheme="builtalist"') && man.includes('android:host="builtalist.com"'), 'Android: enlaces builtalist:// y de builtalist.com');
+bien(cfg.android && cfg.android.appendUserAgent === 'BuiltalistApp/1 (Android)', 'Android: user agent BuiltalistApp/1 (Android)');
+const gradle = leer('android/app/build.gradle');
+bien(/applicationId "com\.builtalist\.app"/.test(gradle), 'Android: paquete com.builtalist.app (el de la TWA)');
+bien(Number((gradle.match(/versionCode (\d+)/) || [])[1]) > 1, 'Android: versionCode por encima del de la TWA (1)');
+bien(gradle.includes('ios/App/App/app-nativa.js'), 'Android: el mismo app-nativa.js que iOS');
+const vars = leer('android/variables.gradle');
+bien(/minSdkVersion = 24/.test(vars) && /targetSdkVersion = 36/.test(vars), 'Android: minSdk 24 y targetSdk 36');
+for (const f of ['BuiltalistPlugin.kt', 'GuiaServicio.kt', 'Sonido.kt', 'MainActivity.kt']) {
+  bien(existsSync(join(RAIZ, 'android/app/src/main/java/com/builtalist/app', f)), `Android: ${f}`);
+}
 
 console.log(fallos ? `\n${fallos} cosas mal` : '\ntodo bien');
 process.exit(fallos ? 1 : 0);

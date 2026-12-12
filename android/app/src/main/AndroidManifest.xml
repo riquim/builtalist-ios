@@ -22,6 +22,24 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Los enlaces de builtalist.com abren la app (verificados con builtalist.com/.well-known/assetlinks.json,
+                 el mismo de la TWA: mismo paquete y misma llave) -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="builtalist.com" />
+            </intent-filter>
+
+            <!-- builtalist://?obra=bt-x, como en iOS -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="builtalist" />
+            </intent-filter>
+
         </activity>
 
         <!-- La guía en marcha: con la pantalla apagada sigue la posición (tipo location) y lleva los mandos. -->
