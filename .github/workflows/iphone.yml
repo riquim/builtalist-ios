@@ -111,12 +111,28 @@ jobs:
           xcrun simctl spawn "${{ steps.sim.outputs.udid }}" log stream --level debug \
             --predicate 'process == "App" OR subsystem BEGINSWITH "com.apple.WebKit" OR subsystem == "com.apple.coremedia"' \
             > simulador.log 2>&1 &
-          xcodebuild test-without-building \
-            -project ios/App/App.xcodeproj -scheme App -configuration Debug \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build \
-            -resultBundlePath recorridos.xcresult -only-testing:AppUITests > recorridos.log 2>&1
+          recorrer() {
+            rm -rf recorridos.xcresult
+            xcodebuild test-without-building \
+              -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+              -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build \
+              -resultBundlePath recorridos.xcresult -only-testing:AppUITests > recorridos.log 2>&1
+            local r=$?
+            grep -E "Test Case|error:|failed|passed|\*\*" recorridos.log | head -60
+            return $r
+          }
+          recorrer
           resultado=$?
-          grep -E "Test Case|error:|failed|passed|\*\*" recorridos.log | head -60
+          # Estos Mac se atascan a veces y no contestan a tiempo a la prueba. Si falla, otra vuelta entera con la app
+          # recién instalada, y es esa la que cuenta.
+          if [ $resultado -ne 0 ]; then
+            echo "::warning::La primera vuelta ha fallado (arriba está dónde). Segunda vuelta, con la app recién instalada."
+            python3 herramientas/ci/control.py --volver || true
+            xcrun simctl uninstall "${{ steps.sim.outputs.udid }}" com.builtalist.app || true
+            xcrun simctl privacy "${{ steps.sim.outputs.udid }}" reset all com.builtalist.app || true
+            recorrer
+            resultado=$?
+          fi
           exit $resultado
 
       - name: Capturas

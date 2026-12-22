@@ -33,6 +33,7 @@ final class RecorridosUITests: XCTestCase {
             idioma("fr", "fr_FR")
             app.launch()
             XCTAssertTrue(texto("No connection").waitForExistence(timeout: 40), "No salió en inglés la página de sin red")
+            sleep(2)   // que llegue a pintarse
             captura("00-primera-vez-sin-red-ingles")
             app.terminate()
             idioma("es", "es_ES")
@@ -369,8 +370,13 @@ final class RecorridosUITests: XCTestCase {
 
     private func visible(_ etiquetas: [String], segundos: Double) -> XCUIElement? {
         let fin = Date().addingTimeInterval(segundos)
+        let botones = app.webViews.buttons.matching(NSPredicate(format: "label IN %@", etiquetas))
         repeat {
-            for b in app.webViews.buttons.matching(NSPredicate(format: "label IN %@", etiquetas)).allElementsBoundByIndex where tocable(b) {
+            // Primero, el primero que salga. Mirarlos todos es recorrer la página entera, y con la guía sonando el Mac de
+            // GitHub ha llegado a no contestar a tiempo.
+            let primero = botones.firstMatch
+            if tocable(primero) { return primero }
+            for b in botones.allElementsBoundByIndex where tocable(b) {
                 return b
             }
             usleep(500_000)
