@@ -142,8 +142,15 @@ final class RecorridosUITests: XCTestCase {
             let buscador = largo.waitForExistence(timeout: 5) ? largo : campoTexto(placeholder: "Buscar")
             if buscador.waitForExistence(timeout: 10) {
                 buscador.tap()
-                buscador.typeText("Museo del Prado")
-                sleep(3)
+                // Al tocarlo se abre a todo lo ancho y cambia de rótulo: el que se ha tocado ya no está.
+                let corto = campoTexto(placeholder: "Buscar")
+                let abierto = largo.waitForExistence(timeout: 6) ? largo : corto
+                if abierto.waitForExistence(timeout: 4) {
+                    abierto.typeText("Museo del Prado")
+                    sleep(3)
+                } else {
+                    captura("06-buscador-sin-campo")
+                }
                 let resultado = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Villanueva'")).firstMatch
                 if resultado.waitForExistence(timeout: 10) { resultado.tap() } else { abrirEnlace("builtalist://?obra=bt-swejigh") }
             } else {
