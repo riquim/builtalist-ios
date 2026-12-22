@@ -208,7 +208,10 @@ final class RecorridosUITests: XCTestCase {
             visible("Capítulo siguiente", segundos: 3)?.tap()
             sleep(5)
             captura("08-guia-sonando")
-            XCTAssertNotNil(visible("Pausa", segundos: 3), "La guía no está sonando")
+            // Con la guía sonando, cada pregunta sobre la página le cuesta al Mac de GitHub entre 6 y 15 segundos: aquí
+            // se hace una sola cada vez, y no las cuatro o cinco de visible().
+            let pausa = app.webViews.buttons["Pausa"].firstMatch
+            XCTAssertTrue(pausa.waitForExistence(timeout: 20), "La guía no está sonando")
 
             // Con la app detrás: los mandos en el centro de notificaciones (la pantalla de bloqueo).
             XCUIDevice.shared.press(.home)
@@ -228,11 +231,12 @@ final class RecorridosUITests: XCTestCase {
             }
             springboard.swipeUp()
             app.activate()
-            sleep(3)
-            let sigue = visible("Pausa", segundos: 3)
-            XCTAssertNotNil(sigue, "La guía dejó de sonar con la app detrás")
+            sleep(2)
             captura("11-guia-al-volver")
-            sigue?.tap()
+            // Sigue sonando si está «Pausa». Y si el capítulo (73 s) ha llegado a su final mientras tanto, la guía ha
+            // pasado sola al paseo hasta el siguiente, que solo ocurre si ha sonado entero con la app detrás.
+            let deCamino = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Andando al capítulo'")).firstMatch
+            XCTAssertTrue(pausa.exists || deCamino.waitForExistence(timeout: 20), "La guía dejó de sonar con la app detrás")
         }
 
         // 7. Sin cobertura, con lo ya visto.
