@@ -33,6 +33,10 @@ bien(/<string>builtalist\.com<\/string>\s*<string>localhost<\/string>/.test(plis
 for (const idioma of ['es', 'en']) {
   bien(leer(`ios/App/App/${idioma}.lproj/InfoPlist.strings`).includes('NSLocationWhenInUseUsageDescription'), `texto del permiso en ${idioma}`);
 }
+// Inglés primero: a quien no tiene el iPhone en español le sale en inglés, también si lo tiene en francés o en alemán. iOS usa
+// este idioma cuando ninguno de los del usuario está en la app, y es el que da navigator.language dentro del WebView.
+bien(/<key>CFBundleDevelopmentRegion<\/key>\s*<string>en<\/string>/.test(plist) && pbx.includes('developmentRegion = en;'), 'el idioma de base es el inglés');
+bien(/<html lang="en">/.test(leer('www/sin-red.html')), 'la página sin red sale en inglés, y en español con el móvil en español');
 bien(leer('ios/App/App/App.entitlements').includes('applinks:builtalist.com'), 'enlaces de builtalist.com (associated domains)');
 
 const cfg = JSON.parse(leer('capacitor.config.json'));

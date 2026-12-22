@@ -7,7 +7,7 @@
 	<key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>es</string>
+	<string>en</string>
 	<key>CFBundleDisplayName</key>
 	<string>Builtalist</string>
 	<key>CFBundleExecutable</key>
@@ -18,8 +18,8 @@
 	<string>6.0</string>
 	<key>CFBundleLocalizations</key>
 	<array>
-		<string>es</string>
 		<string>en</string>
+		<string>es</string>
 	</array>
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>
@@ -45,7 +45,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Builtalist usa tu posición para enseñarte dónde estás en el mapa y qué obras tienes cerca, y para que las guías empiecen cada capítulo al llegar a su sitio, también con la pantalla apagada.</string>
+	<string>Builtalist uses your location to show where you are on the map and which buildings are near you, and so audio guides start each chapter when you reach its spot, even with the screen off.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
