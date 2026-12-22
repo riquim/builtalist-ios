@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="canal_guia">Guía en marcha</string>
+    <string name="guia_en_marcha">Guía en marcha</string>
+    <string name="guia_en_marcha_texto">Sigue con el móvil bloqueado</string>
+    <string name="mando_anterior">Anterior</string>
+    <string name="mando_play">Seguir</string>
+    <string name="mando_pausa">Pausa</string>
+    <string name="mando_siguiente">Siguiente</string>
+</resources>

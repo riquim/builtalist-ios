@@ -4,11 +4,11 @@
     <string name="title_activity_main">Builtalist</string>
     <string name="package_name">com.builtalist.app</string>
     <string name="custom_url_scheme">com.builtalist.app</string>
-    <string name="canal_guia">Guía en marcha</string>
-    <string name="guia_en_marcha">Guía en marcha</string>
-    <string name="guia_en_marcha_texto">Sigue con el móvil bloqueado</string>
-    <string name="mando_anterior">Anterior</string>
-    <string name="mando_play">Seguir</string>
-    <string name="mando_pausa">Pausa</string>
-    <string name="mando_siguiente">Siguiente</string>
+    <string name="canal_guia">Guide in progress</string>
+    <string name="guia_en_marcha">Guide in progress</string>
+    <string name="guia_en_marcha_texto">Keeps going with the phone locked</string>
+    <string name="mando_anterior">Previous</string>
+    <string name="mando_play">Play</string>
+    <string name="mando_pausa">Pause</string>
+    <string name="mando_siguiente">Next</string>
 </resources>
