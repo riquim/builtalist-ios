@@ -14,7 +14,11 @@ final class RecorridosUITests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = true
-        app.launchArguments += ["-AppleLanguages", "(es)", "-AppleLocale", "es_ES"]
+    }
+
+    /// El idioma del teléfono, para el siguiente arranque de la app.
+    private func idioma(_ lengua: String, _ region: String) {
+        app.launchArguments = ["-AppleLanguages", "(\(lengua))", "-AppleLocale", region]
     }
 
     func testRecorridos() throws {
@@ -22,9 +26,16 @@ final class RecorridosUITests: XCTestCase {
         // Con BT_CLAVE (una cuenta de revisión con contraseña) la prueba entra sola, sin esperar ningún código.
         let contrasena = entorno["BT_CLAVE"] ?? ""
 
-        // 0. La primera vez, sin red: la página propia de la app.
+        // 0. La primera vez, sin red: la página propia de la app. En español con el teléfono en español y en inglés con
+        //    cualquier otro (inglés primero, 22/12/2026).
         XCTContext.runActivity(named: "Primera vez sin red") { _ in
             pedir("cortar")
+            idioma("fr", "fr_FR")
+            app.launch()
+            XCTAssertTrue(texto("No connection").waitForExistence(timeout: 40), "No salió en inglés la página de sin red")
+            captura("00-primera-vez-sin-red-ingles")
+            app.terminate()
+            idioma("es", "es_ES")
             app.launch()
             XCTAssertTrue(texto("No hay conexión").waitForExistence(timeout: 40), "No salió la página de sin red")
             captura("00-primera-vez-sin-red")
@@ -32,25 +43,31 @@ final class RecorridosUITests: XCTestCase {
             boton(contiene: "Probar otra vez")?.tap()
         }
 
-        // 1. Arranque y puerta.
+        // 1. Arranque. La web está abierta desde el 9/12/2026 y la app abre el mapa sin pedir cuenta. Si vuelve a estar
+        //    cerrada, sale la puerta y se entra por ella, como antes.
+        var conPuerta = false
         XCTContext.runActivity(named: "Arranque") { _ in
             if app.state != .runningForeground { app.launch() }
-            let campo = campoTexto(placeholder: "tu@correo.com")
-            XCTAssertTrue(campo.waitForExistence(timeout: 60), "No salió la puerta")
+            let fin = Date().addingTimeInterval(90)
+            while Date() < fin && !conPuerta && !mapaALaVista() {
+                conPuerta = campoTexto(placeholder: "tu@correo.com").exists
+                usleep(500_000)
+            }
+            XCTAssertTrue(conPuerta || mapaALaVista(), "No salió ni el mapa ni la puerta")
             sleep(2)
-            cerrarTeclado()
-            captura("01-arranque-puerta")
+            if conPuerta { cerrarTeclado() }
+            captura(conPuerta ? "01-arranque-puerta" : "01-arranque")
         }
 
-        // Sin cuenta (la vuelta lanzada con «entrar» apagado) no se puede pasar de la puerta: lo de arriba vale
+        // Sin cuenta (la vuelta lanzada con «entrar» apagado) no se puede pasar de la puerta cerrada: lo de arriba vale
         // para ver que la app compila y arranca, y la vuelta acaba aquí en verde.
-        guard !correo.isEmpty else {
+        if conPuerta && correo.isEmpty {
             throw XCTSkip("Sin BT_CORREO: la vuelta llega hasta la puerta")
         }
 
         // 2. Entrar con correo y código, o con contraseña si la hay.
         XCTContext.runActivity(named: "Entrar con correo y código") { _ in
-            guard !correo.isEmpty else { XCTFail("Falta BT_CORREO"); return }
+            guard conPuerta else { return }
             let campo = campoTexto(placeholder: "tu@correo.com")
             campo.tap()
             campo.typeText(correo)
@@ -230,6 +247,17 @@ final class RecorridosUITests: XCTestCase {
             XCTAssertEqual(kofi.count, 0, "Dentro de la app sigue saliendo Ko-fi")
             captura("14-sin-kofi")
         }
+
+        // 10. Con el teléfono en otro idioma, la app entera en inglés.
+        XCTContext.runActivity(named: "En inglés") { _ in
+            app.terminate()
+            idioma("fr", "fr_FR")
+            app.launch()
+            XCTAssertTrue(campoTexto(placeholder: "Work, architect or place").waitForExistence(timeout: 60)
+                || app.webViews.buttons["Go to my location"].waitForExistence(timeout: 30), "Con el teléfono en francés no sale en inglés")
+            sleep(6)
+            captura("15-en-ingles")
+        }
     }
 
     // MARK: - Ayudas
@@ -296,13 +324,15 @@ final class RecorridosUITests: XCTestCase {
     private func esperarMapa(segundos: Double) -> Bool {
         let fin = Date().addingTimeInterval(segundos)
         while Date() < fin {
-            if app.webViews.buttons["Ir a mi ubicación"].exists || campoTexto(placeholder: "Obra, arquitecto o lugar").exists
-                || springboard.alerts.firstMatch.exists || texto("¿Qué años te interesan?").exists {
-                return true
-            }
+            if mapaALaVista() { return true }
             usleep(500_000)
         }
         return false
+    }
+
+    private func mapaALaVista() -> Bool {
+        app.webViews.buttons["Ir a mi ubicación"].exists || campoTexto(placeholder: "Obra, arquitecto o lugar").exists
+            || springboard.alerts.firstMatch.exists || texto("¿Qué años te interesan?").exists
     }
 
     /// Si se puede tocar. Desde iOS 27 (Xcode 27), isHittable en un elemento sin marco válido (el OK de la barra del
