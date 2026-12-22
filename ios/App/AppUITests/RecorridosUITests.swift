@@ -160,15 +160,24 @@ final class RecorridosUITests: XCTestCase {
             sleep(6)
             despejar()
             captura("06-ficha")
-            // Compartir: la hoja del sistema.
+            // Compartir: la hoja del sistema. En un simulador recién arrancado puede tardar más de medio minuto, y si no se la
+            // espera sale después, encima de la guía, y no deja darle a «Empezar».
             if let compartir = visible("Compartir", segundos: 5) {
                 compartir.tap()
-                sleep(3)
+                let hoja = app.descendants(matching: .any)
+                    .matching(NSPredicate(format: "label == 'Copiar' OR label == 'Copy'")).firstMatch
+                if !hoja.waitForExistence(timeout: 60) { sleep(5) }
+                sleep(1)
                 captura("07-compartir")
-                // Se cierra sin compartir.
+                // Se cierra sin compartir: con su botón, tocando fuera o bajándola.
                 let cerrar = app.buttons.matching(NSPredicate(format: "label == 'Cerrar' OR label == 'Close'")).firstMatch
                 if cerrar.exists { cerrar.tap() } else { app.swipeDown() }
-                sleep(1)
+                sleep(2)
+                for _ in 0..<4 where hoja.exists {
+                    app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.25)).tap()
+                    sleep(2)
+                    if hoja.exists { app.swipeDown(); sleep(2) }
+                }
             }
         }
 
