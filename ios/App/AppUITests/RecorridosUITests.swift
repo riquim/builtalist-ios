@@ -138,7 +138,8 @@ final class RecorridosUITests: XCTestCase {
 
         // 5. Una ficha, buscando (y si no, por su enlace).
         XCTContext.runActivity(named: "Ficha") { _ in
-            let buscador = campoTexto(placeholder: "Obra, arquitecto o lugar")
+            let largo = campoTexto(placeholder: "Obra, arquitecto o lugar")
+            let buscador = largo.waitForExistence(timeout: 5) ? largo : campoTexto(placeholder: "Buscar")
             if buscador.waitForExistence(timeout: 10) {
                 buscador.tap()
                 buscador.typeText("Museo del Prado")
@@ -169,14 +170,15 @@ final class RecorridosUITests: XCTestCase {
             abrirEnlace("builtalist://?guia=alhambra")
             sleep(4)
             despejar()
-            // El reproductor queda más abajo en la hoja de la guía: se sube la hoja hasta verlo.
-            _ = app.webViews.buttons["Escuchar"].waitForExistence(timeout: 40)
-            for _ in 0..<8 where visible("Escuchar", segundos: 1) == nil {
-                app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
-                    .press(forDuration: 0.05, thenDragTo: app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+            // La guía abre por su portada, con «Empezar» («Seguir», si ya se oyó algo). Si no se ve, se sube la hoja poco a poco.
+            let arranques = ["Empezar", "Seguir", "Escuchar"]
+            _ = app.webViews.buttons["Empezar"].waitForExistence(timeout: 40)
+            for _ in 0..<4 where visible(arranques, segundos: 1) == nil {
+                app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+                    .press(forDuration: 0.05, thenDragTo: app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
                 sleep(1)
             }
-            guard let escuchar = visible("Escuchar", segundos: 5) else {
+            guard let escuchar = visible(arranques, segundos: 5) else {
                 captura("08-sin-guia")
                 XCTFail("No salió la guía")
                 return
@@ -290,9 +292,11 @@ final class RecorridosUITests: XCTestCase {
     }
 
     private var permisoCapturado = false
+    /// La hoja de la primera vez, que tapa el mapa.
+    private let pregunta = "¿Cuántas obras quieres ver?"
 
     /// Lo que puede tapar el mapa la primera vez, fuera: el aviso de iOS de la posición (se captura una vez
-    /// y se permite "al usar la app"), "¿Qué años te interesan?" (se guarda tal cual), el recorrido de
+    /// y se permite "al usar la app"), "¿Cuántas obras quieres ver?" (se guarda tal cual), el recorrido de
     /// bienvenida ("Saltar"; al final, las cookies, que se rechazan) y el de instalar ("Ahora no").
     private func despejar() {
         for _ in 0..<4 {
@@ -305,7 +309,7 @@ final class RecorridosUITests: XCTestCase {
                 algo = true
                 sleep(1)
             }
-            if texto("¿Qué años te interesan?").exists {
+            if texto(pregunta).exists {
                 let guardar = app.webViews.buttons["Guardar"]
                 if tocable(guardar) { guardar.tap(); algo = true; sleep(1) }
             }
@@ -332,7 +336,7 @@ final class RecorridosUITests: XCTestCase {
 
     private func mapaALaVista() -> Bool {
         app.webViews.buttons["Ir a mi ubicación"].exists || campoTexto(placeholder: "Obra, arquitecto o lugar").exists
-            || springboard.alerts.firstMatch.exists || texto("¿Qué años te interesan?").exists
+            || campoTexto(placeholder: "Buscar").exists || springboard.alerts.firstMatch.exists || texto(pregunta).exists
     }
 
     /// Si se puede tocar. Desde iOS 27 (Xcode 27), isHittable en un elemento sin marco válido (el OK de la barra del
@@ -345,10 +349,12 @@ final class RecorridosUITests: XCTestCase {
     }
 
     /// El primer botón con esa etiqueta que se puede tocar (puede haber otro igual escondido).
-    private func visible(_ etiqueta: String, segundos: Double) -> XCUIElement? {
+    private func visible(_ etiqueta: String, segundos: Double) -> XCUIElement? { visible([etiqueta], segundos: segundos) }
+
+    private func visible(_ etiquetas: [String], segundos: Double) -> XCUIElement? {
         let fin = Date().addingTimeInterval(segundos)
         repeat {
-            for b in app.webViews.buttons.matching(NSPredicate(format: "label == %@", etiqueta)).allElementsBoundByIndex where tocable(b) {
+            for b in app.webViews.buttons.matching(NSPredicate(format: "label IN %@", etiquetas)).allElementsBoundByIndex where tocable(b) {
                 return b
             }
             usleep(500_000)
