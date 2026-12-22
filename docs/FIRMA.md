@@ -6,7 +6,7 @@ privada propia para el certificado. No hay que hacer CSR, ni .p12, ni nada en un
 ## Lo que crea Ricardo (una vez, con la cuenta de desarrollador ya activa)
 
 1. **La ficha de la app** en App Store Connect › Apps › "+" › Nueva app:
-   plataforma iOS, nombre `Builtalist`, idioma principal español (España), ID de paquete `com.builtalist.app`
+   plataforma iOS, nombre `Builtalist`, idioma principal inglés (EE. UU.; hasta la 1.0 fue español de España), ID de paquete `com.builtalist.app`
    (si no sale en la lista, elegir "Registrar un nuevo ID de paquete" en developer.apple.com › Identifiers con ese
    mismo ID y la capacidad "Associated Domains"), SKU `builtalist-ios`, acceso completo.
    Apple no deja crear la ficha por la API: tiene que ser en la web.
